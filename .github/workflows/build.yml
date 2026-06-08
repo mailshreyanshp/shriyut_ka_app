@@ -2,6 +2,11 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
+
+# This environment variable fixes the Node.js 20 deprecation warning
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,13 +16,20 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22' # Using a newer Node version for the build environment
           
-      - name: Install Dependencies
-        run: npm install
+      - name: Initialize Project & Install Capacitor
+        # This forces the server to build the environment from scratch, preventing Error 127
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Secure Calc" "com.secure.calc" --web-dir www --force
         
-      - name: Sync Capacitor
-        run: npx cap sync android
+      - name: Add Android Platform
+        # This dynamically creates the android folder if you didn't push it
+        run: |
+          npx cap add android
+          npx cap sync android
         
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -27,7 +39,9 @@ jobs:
           
       - name: Build APK
         working-directory: ./android
-        run: ./gradlew assembleDebug
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
         
       - name: Upload APK
         uses: actions/upload-artifact@v4
