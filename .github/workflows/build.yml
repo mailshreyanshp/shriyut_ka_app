@@ -3,7 +3,6 @@ on:
   push:
     branches: [ main ]
 
-# This environment variable fixes the Node.js 20 deprecation warning
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -16,20 +15,24 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22' # Using a newer Node version for the build environment
+          node-version: '22'
           
-      - name: Initialize Project & Install Capacitor
-        # This forces the server to build the environment from scratch, preventing Error 127
+      - name: Clean Slate & Prepare Directory
+        # Deletes Windows-generated files that break Linux and ensures www folder exists
+        run: |
+          rm -rf node_modules package-lock.json package.json capacitor.config.json capacitor.config.ts
+          mkdir -p www
+          # Copies any HTML files from the root into the www folder just in case
+          cp *.html www/ 2>/dev/null || :
+          cp manifest.json sw.js *.png www/ 2>/dev/null || :
+          
+      - name: Install & Initialize Capacitor
+        # Uses explicit npx @capacitor/cli calls to bypass the 'command not found' bug
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Secure Calc" "com.secure.calc" --web-dir www --force
-        
-      - name: Add Android Platform
-        # This dynamically creates the android folder if you didn't push it
-        run: |
-          npx cap add android
-          npx cap sync android
+          npx @capacitor/cli init "Secure Calc" "com.secure.calc" --web-dir www --force
+          npx @capacitor/cli add android
         
       - name: Set up JDK
         uses: actions/setup-java@v4
