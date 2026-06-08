@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Calculator</title>
+    <link rel="manifest" href="manifest.json">
+        <link rel="manifest" href="manifest.json">
+        <meta name="theme-color" content="#000000">
+        <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+            navigator.serviceWorker.register('sw.js')
+                .then(reg => console.log('Service Worker registered', reg))
+                .catch(err => console.error('Service Worker failure', err));
+            });
+        }
+        </script>    
+        <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+        html, body { height: 100%; background: #000; overflow: hidden; }
+        
+        /* Calculator */
+        #calc { display: flex; flex-direction: column; height: 100%; padding: 8px; }
+        
+        .display {
+            background: #000;
+            color: white;
+            font-size: 42px;
+            text-align: right;
+            padding: 12px;
+            min-height: 70px;
+        }
+        
+        .error {
+            color: #ff3b30;
+            text-align: right;
+            padding: 2px 15px;
+            height: 16px;
+            font-size: 11px;
+            display: none;
+        }
+        
+        .btns {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+            padding: 6px;
+        }
+        
+        button {
+            padding: 16px;
+            font-size: 20px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+        }
+        
+        .num { background: #1c1c1c; color: white; }
+        .num:active { background: #444; }
+        
+        .op { background: #ff9500; color: white; }
+        .op:active { background: #ffaa33; }
+        
+        .fn { background: #333; color: white; }
+        .fn:active { background: #555; }
+        
+        /* Vault */
+        #vault { display: none; flex-direction: column; height: 100%; background: #1a1a2e; }
+        
+        .header {
+            background: rgba(255,255,255,0.1);
+            padding: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header h2 { color: white; font-size: 15px; }
+        
+        .lock-btn {
+            background: #ff4757;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 10px;
+            border: none;
+            font-size: 11px;
+        }
+        
+        .tabs { display: flex; gap: 3px; padding: 6px; background: rgba(255,255,255,0.05); }
+        
+        .tab {
+            flex: 1;
+            padding: 6px;
+            background: rgba(255,255,255,0.1);
+            color: #aaa;
+            border-radius: 5px;
+            border: none;
+            font-size: 10px;
+        }
+        
+        .tab.active { background: #ff4757; color: white; }
+        
+        .content { flex: 1; padding: 10px; overflow-y: auto; }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        
+        .title { color: white; font-size: 13px; margin-bottom: 10px; }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+        
+        .file {
+            background: rgba(255,255,255,0.08);
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+            aspect-ratio: 1;
+        }
+        
+        .add {
+            border: 2px dashed rgba(255,71,87,0.5);
+            background: rgba(255,71,87,0.1);
+        }
+        
+        .file-icon { font-size: 24px; }
+        .file-name { color: rgba(255,255,255,0.7); font-size: 8px; margin-top: 3px; word-break: break-all; }
+        
+        /* Settings */
+        .settings { background: rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; }
+        
+        .setting-row { display: flex; justify-content: space-between; padding: 6px 0; align-items: center; }
+        .setting-label { color: white; font-size: 11px; }
+        
+        .setting-input {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            padding: 5px;
+            color: white;
+            border-radius: 3px;
+            width: 80px;
+            font-size: 11px;
+        }
+        
+        .save { background: #ff4757; color: white; padding: 8px; border: none; border-radius: 5px; width: 100%; margin-top: 6px; font-size: 11px; }
+        
+        /* Viewer */
+        #viewer {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: black;
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        #viewer.active { display: flex; }
+        
+        .viewer-content { max-width: 100%; max-height: 85%; }
+        
+        .viewer-video { max-width: 100%; max-height: 85%; }
+        
+        .close {
+            position: absolute;
+            top: 6px; right: 6px;
+            background: rgba(255,255,255,0.3);
+            width: 28px; height: 28px;
+            border-radius: 50%;
+            color: white;
+            border: none;
+            font-size: 14px;
+        }
+        
+        .viewer-name {
+            position: absolute;
+            bottom: 12px;
+            color: white;
+            background: rgba(0,0,0,0.6);
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 10px;
+        }
+        
+        #photoInput { display: none; }
+        #videoInput { display: none; }
+        #fileInput { display: none; }
+        
+        #toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #2ed573;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 12px;
+            display: none;
+            z-index: 101;
+            font-size: 11px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Calculator Screen -->
+    <div id="calc">
+        <div class="display" id="display">0</div>
+        <div class="error" id="error">Wrong password!</div>
+        
+        <div class="btns">
+            <button class="fn" onclick="press('C')">C</button>
+            <button class="fn" onclick="press('/')">÷</button>
+            <button class="fn" onclick="press('*')">×</button>
+            <button class="fn" onclick="back()">⌫</button>
+            
+            <button class="num" onclick="press('7')">7</button>
+            <button class="num" onclick="press('8')">8</button>
+            <button class="num" onclick="press('9')">9</button>
+            <button class="op" onclick="press('-')">-</button>
+            
+            <button class="num" onclick="press('4')">4</button>
+            <button class="num" onclick="press('5')">5</button>
+            <button class="num" onclick="press('6')">6</button>
+            <button class="op" onclick="press('+')">+</button>
+            
+            <button class="num" onclick="press('1')">1</button>
+            <button class="num" onclick="press('2')">2</button>
+            <button class="num" onclick="press('3')">3</button>
+            <button class="num" onclick="press('%')">%</button>
+            
+            <button class="num" onclick="press('0')">0</button>
+            <button class="num" onclick="press('.')">.</button>
+            <button class="op" onclick="equals()">=</button>
+        </div>
+    </div>
+
+    <!-- Vault Screen -->
+    <div id="vault">
+        <div class="header">
+            <h2>🔐 Private Vault</h2>
+            <button class="lock-btn" onclick="lock()">🔒 Lock</button>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="tab('photos',event)">📷 Photos</button>
+            <button class="tab" onclick="tab('videos',event)">🎬 Videos</button>
+            <button class="tab" onclick="tab('files',event)">📁 Files</button>
+            <button class="tab" onclick="tab('settings',event)">⚙️</button>
+        </div>
+        
+        <div class="content">
+            <div class="tab-content active" id="tab-photos">
+                <div class="title">📷 My Photos</div>
+                <div class="grid" id="photo-grid"></div>
+            </div>
+            
+            <div class="tab-content" id="tab-videos">
+                <div class="title">🎬 My Videos</div>
+                <div class="grid" id="video-grid"></div>
+            </div>
+            
+            <div class="tab-content" id="tab-files">
+                <div class="title">📁 My Files</div>
+                <div class="grid" id="file-grid"></div>
+            </div>
+            
+            <div class="tab-content" id="tab-settings">
+                <div class="title">⚙️ Settings</div>
+                <div class="settings">
+                    <div class="setting-row">
+                        <span class="setting-label">Change Password</span>
+                        <input type="password" class="setting-input" id="newPass" placeholder="New pass">
+                    </div>
+                    <button class="save" onclick="savePass()">Save Password</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Separate inputs for each type -->
+        <input type="file" id="photoInput" accept="image/*" onchange="savePhoto(event)">
+        <input type="file" id="videoInput" accept="video/*" onchange="saveVideo(event)">
+        <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt" onchange="saveFile(event)">
+    </div>
+
+    <!-- Viewer -->
+    <div id="viewer" onclick="closeViewer()">
+        <button class="close">✕</button>
+        <div id="viewerContent"></div>
+        <div class="viewer-name" id="viewerName"></div>
+    </div>
+    
+    <div id="toast">Saved!</div>
+
+    <script>
+        let input = '';
+        let password = '1234';
+        let vaultData = { photos: [], videos: [], files: [] };
+
+        // Load from localStorage
+        if (localStorage.getItem('vaultData')) {
+            try {
+                vaultData = JSON.parse(localStorage.getItem('vaultData'));
+            } catch(e) {
+                vaultData = { photos: [], videos: [], files: [] };
+            }
+        }
+
+        function press(key) {
+            if (key === 'C') {
+                input = '';
+            } else if (key === 'B') {
+                input = input.slice(0, -1);
+            } else {
+                if (input.length < 15) input += key;
+            }
+            
+            document.getElementById('display').textContent = input || '0';
+            document.getElementById('error').style.display = 'none';
+        }
+
+        function back() {
+            input = input.slice(0, -1);
+            document.getElementById('display').textContent = input || '0';
+        }
+
+        function equals() {
+            // Check if password
+            if (input === password) {
+                document.getElementById('calc').style.display = 'none';
+                document.getElementById('vault').style.display = 'flex';
+                input = '';
+                loadFiles();
+                return;
+            }
+            
+            // Calculate
+            try {
+                let result = Function('"use strict";return(' + input + ')')();
+                if (typeof result === 'number' && isFinite(result)) {
+                    result = Math.round(result * 100000000) / 100000000;
+                    input = String(result);
+                    document.getElementById('display').textContent = input;
+                } else {
+                    document.getElementById('display').textContent = 'Error';
+                    input = '';
+                }
+            } catch (e) {
+                document.getElementById('error').style.display = 'block';
+                document.getElementById('error').textContent = 'Error!';
+                input = '';
+                document.getElementById('display').textContent = '0';
+            }
+        }
+
+        function lock() {
+            document.getElementById('vault').style.display = 'none';
+            document.getElementById('calc').style.display = 'flex';
+            input = '';
+            document.getElementById('display').textContent = '0';
+        }
+
+        function tab(name, e) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.getElementById('tab-' + name).classList.add('active');
+            e.target.classList.add('active');
+        }
+
+        function addPhoto() {
+            document.getElementById('photoInput').click();
+        }
+
+        function addVideo() {
+            document.getElementById('videoInput').click();
+        }
+
+        function addFile() {
+            document.getElementById('fileInput').click();
+        }
+
+        function savePhoto(e) {
+            let file = e.target.files[0];
+            if (!file) return;
+            
+            let reader = new FileReader();
+            reader.onload = function() {
+                vaultData.photos.push({
+                    name: file.name,
+                    type: file.type,
+                    data: reader.result
+                });
+                localStorage.setItem('vaultData', JSON.stringify(vaultData));
+                showToast('Photo saved!');
+                loadFiles();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function saveVideo(e) {
+            let file = e.target.files[0];
+            if (!file) return;
+            
+            let reader = new FileReader();
+            reader.onload = function() {
+                vaultData.videos.push({
+                    name: file.name,
+                    type: file.type,
+                    data: reader.result
+                });
+                localStorage.setItem('vaultData', JSON.stringify(vaultData));
+                showToast('Video saved!');
+                loadFiles();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function saveFile(e) {
+            let file = e.target.files[0];
+            if (!file) return;
+            
+            let reader = new FileReader();
+            reader.onload = function() {
+                vaultData.files.push({
+                    name: file.name,
+                    type: file.type,
+                    data: reader.result
+                });
+                localStorage.setItem('vaultData', JSON.stringify(vaultData));
+                showToast('File saved!');
+                loadFiles();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function loadFiles() {
+            renderGrid('photo', vaultData.photos, 'addPhoto');
+            renderGrid('video', vaultData.videos, 'addVideo');
+            renderGrid('file', vaultData.files, 'addFile');
+        }
+
+        function renderGrid(type, files, addFunc) {
+            let grid = document.getElementById(type + '-grid');
+            
+            let html = `<div class="file add" onclick="${addFunc}()"><div class="file-icon">➕</div><div class="file-name">Add ${type}</div></div>`;
+            
+            files.forEach((f, i) => {
+                let icon = type === 'photo' ? '📷' : type === 'video' ? '🎬' : '📄';
+                html += `<div class="file" onclick="viewFile(${i}, '${type}')"><div class="file-icon">${icon}</div><div class="file-name">${f.name.substring(0,8)}</div></div>`;
+            });
+            
+            grid.innerHTML = html;
+        }
+
+        function viewFile(index, type) {
+            let file = vaultData[type + 's'][index];
+            let content = document.getElementById('viewerContent');
+            
+            if (type === 'photo') {
+                content.innerHTML = '<img src="' + file.data + '" class="viewer-content">';
+            } else if (type === 'video') {
+                content.innerHTML = '<video src="' + file.data + '" class="viewer-video" controls></video>';
+            } else {
+                content.innerHTML = '<iframe src="' + file.data + '" class="viewer-content"></iframe>';
+            }
+            
+            document.getElementById('viewerName').textContent = file.name;
+            document.getElementById('viewer').classList.add('active');
+        }
+
+        function closeViewer() {
+            document.getElementById('viewer').classList.remove('active');
+        }
+
+        function savePass() {
+            let newP = document.getElementById('newPass').value;
+            if (newP) {
+                password = newP;
+                showToast('Password changed!');
+                document.getElementById('newPass').value = '';
+            }
+        }
+
+        function showToast(msg) {
+            let toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2000);
+        }
+    </script>
+</body>
+</html>
